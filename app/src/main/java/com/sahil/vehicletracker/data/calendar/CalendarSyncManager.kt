@@ -15,6 +15,8 @@ import com.sahil.vehicletracker.domain.model.CalendarTargetType
 import com.sahil.vehicletracker.domain.model.ScheduleType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -36,6 +38,7 @@ interface CalendarProviderGateway {
     fun hasPermissions(): Boolean
     fun queryWritableCalendars(): List<DeviceCalendarInfo>
     fun eventExists(eventId: Long): Boolean
+    fun findExistingEventId(calendarId: Long, title: String, epochDay: Long): Long?
     fun insertAllDayEvent(calendarId: Long, title: String, description: String, epochDay: Long): Long?
     fun updateAllDayEvent(eventId: Long, title: String, description: String, epochDay: Long): Boolean
     fun deleteEvent(eventId: Long): Boolean
@@ -102,6 +105,27 @@ class AndroidCalendarProviderGateway(private val context: Context) : CalendarPro
         }.getOrDefault(false)
     }
 
+    override fun findExistingEventId(calendarId: Long, title: String, epochDay: Long): Long? {
+        if (!hasPermissions()) return null
+        val startUtcMillis = LocalDate.ofEpochDay(epochDay).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        val selection = "${CalendarContract.Events.CALENDAR_ID} = ? AND " +
+            "${CalendarContract.Events.TITLE} = ? AND " +
+            "${CalendarContract.Events.DTSTART} = ? AND " +
+            "(${CalendarContract.Events.DELETED} = 0 OR ${CalendarContract.Events.DELETED} IS NULL)"
+        val selectionArgs = arrayOf(calendarId.toString(), title, startUtcMillis.toString())
+        return runCatching {
+            context.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                arrayOf(CalendarContract.Events._ID),
+                selection,
+                selectionArgs,
+                "${CalendarContract.Events._ID} ASC"
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else null
+            }
+        }.getOrNull()
+    }
+
     override fun insertAllDayEvent(
         calendarId: Long,
         title: String,
@@ -163,6 +187,8 @@ class CalendarSyncManager(
     private val gateway: CalendarProviderGateway
 ) {
 
+    private val syncMutex = Mutex()
+
     private data class DesiredEvent(
         val targetType: CalendarTargetType,
         val targetId: Long,
@@ -180,109 +206,139 @@ class CalendarSyncManager(
     }
 
     suspend fun syncNow(today: LocalDate = LocalDate.now()): CalendarSyncResult = withContext(Dispatchers.IO) {
-        val prefs = preferencesManager.preferencesFlow.first()
-        if (!prefs.calendarSyncEnabled) {
-            return@withContext CalendarSyncResult.Error("Calendar integration is disabled.")
-        }
-        val calendarId = prefs.calendarId
-            ?: return@withContext CalendarSyncResult.Error("No destination calendar selected.")
-        if (!gateway.hasPermissions()) {
-            return@withContext CalendarSyncResult.Error("Calendar permissions are not granted.")
-        }
-
-        try {
-            val desired = buildDesiredEvents(prefs, today)
-            val desiredByKey = desired.associateBy { it.targetType to it.targetId }
-            val existingMappings = db.calendarMappingDao().getAllMappings()
-            val mappingByKey = existingMappings.associateBy { it.targetType to it.targetId }
-
-            var created = 0
-            var updated = 0
-            var deleted = 0
-
-            // Delete events no longer desired or moved to another calendar
-            for (mapping in existingMappings) {
-                val key = mapping.targetType to mapping.targetId
-                val stillNeeded = desiredByKey[key] != null && mapping.calendarId == calendarId
-                if (!stillNeeded) {
-                    gateway.deleteEvent(mapping.externalEventId)
-                    db.calendarMappingDao().deleteById(mapping.id)
-                    deleted++
-                }
+        syncMutex.withLock {
+            val prefs = preferencesManager.preferencesFlow.first()
+            if (!prefs.calendarSyncEnabled) {
+                return@withLock CalendarSyncResult.Error("Calendar integration is disabled.")
+            }
+            val calendarId = prefs.calendarId
+                ?: return@withLock CalendarSyncResult.Error("No destination calendar selected.")
+            if (!gateway.hasPermissions()) {
+                return@withLock CalendarSyncResult.Error("Calendar permissions are not granted.")
             }
 
-            // Create or update desired events
-            val now = System.currentTimeMillis()
-            for (item in desired) {
-                val key = item.targetType to item.targetId
-                val existing = mappingByKey[key]?.takeIf { it.calendarId == calendarId }
-                val desiredHash = item.hash(calendarId)
+            try {
+                val desired = buildDesiredEvents(prefs, today)
+                val desiredByKey = desired.associateBy { it.targetType to it.targetId }
+                val existingMappings = db.calendarMappingDao().getAllMappings()
+                val mappingByKey = existingMappings.associateBy { it.targetType to it.targetId }
 
-                if (existing != null && gateway.eventExists(existing.externalEventId)) {
-                    if (existing.syncHash != desiredHash) {
-                        val ok = gateway.updateAllDayEvent(
-                            eventId = existing.externalEventId,
+                var created = 0
+                var updated = 0
+                var deleted = 0
+
+                // Delete events no longer desired or moved to another calendar
+                for (mapping in existingMappings) {
+                    val key = mapping.targetType to mapping.targetId
+                    val stillNeeded = desiredByKey[key] != null && mapping.calendarId == calendarId
+                    if (!stillNeeded) {
+                        gateway.deleteEvent(mapping.externalEventId)
+                        db.calendarMappingDao().deleteById(mapping.id)
+                        deleted++
+                    }
+                }
+
+                // Create, link, or update desired events
+                val now = System.currentTimeMillis()
+                for (item in desired) {
+                    val key = item.targetType to item.targetId
+                    val existing = mappingByKey[key]?.takeIf { it.calendarId == calendarId }
+                    val desiredHash = item.hash(calendarId)
+
+                    if (existing != null && gateway.eventExists(existing.externalEventId)) {
+                        if (existing.syncHash != desiredHash) {
+                            val ok = gateway.updateAllDayEvent(
+                                eventId = existing.externalEventId,
+                                title = item.title,
+                                description = item.description,
+                                epochDay = item.epochDay
+                            )
+                            if (ok) {
+                                db.calendarMappingDao().upsertMapping(
+                                    existing.copy(syncHash = desiredHash, lastSyncedAt = now)
+                                )
+                                updated++
+                            }
+                        }
+                    } else {
+                        val matchedEventId = gateway.findExistingEventId(
+                            calendarId = calendarId,
                             title = item.title,
-                            description = item.description,
                             epochDay = item.epochDay
                         )
-                        if (ok) {
+                        if (matchedEventId != null) {
+                            gateway.updateAllDayEvent(
+                                eventId = matchedEventId,
+                                title = item.title,
+                                description = item.description,
+                                epochDay = item.epochDay
+                            )
                             db.calendarMappingDao().upsertMapping(
-                                existing.copy(syncHash = desiredHash, lastSyncedAt = now)
+                                CalendarEventMappingEntity(
+                                    id = existing?.id ?: 0L,
+                                    targetType = item.targetType,
+                                    targetId = item.targetId,
+                                    calendarId = calendarId,
+                                    externalEventId = matchedEventId,
+                                    syncHash = desiredHash,
+                                    lastSyncedAt = now
+                                )
                             )
                             updated++
+                        } else {
+                            val newEventId = gateway.insertAllDayEvent(
+                                calendarId = calendarId,
+                                title = item.title,
+                                description = item.description,
+                                epochDay = item.epochDay
+                            )
+                            if (newEventId != null) {
+                                db.calendarMappingDao().upsertMapping(
+                                    CalendarEventMappingEntity(
+                                        id = existing?.id ?: 0L,
+                                        targetType = item.targetType,
+                                        targetId = item.targetId,
+                                        calendarId = calendarId,
+                                        externalEventId = newEventId,
+                                        syncHash = desiredHash,
+                                        lastSyncedAt = now
+                                    )
+                                )
+                                created++
+                            }
                         }
                     }
-                } else {
-                    val newEventId = gateway.insertAllDayEvent(
-                        calendarId = calendarId,
-                        title = item.title,
-                        description = item.description,
-                        epochDay = item.epochDay
-                    )
-                    if (newEventId != null) {
-                        db.calendarMappingDao().upsertMapping(
-                            CalendarEventMappingEntity(
-                                id = existing?.id ?: 0L,
-                                targetType = item.targetType,
-                                targetId = item.targetId,
-                                calendarId = calendarId,
-                                externalEventId = newEventId,
-                                syncHash = desiredHash,
-                                lastSyncedAt = now
-                            )
-                        )
-                        created++
-                    }
                 }
-            }
 
-            CalendarSyncResult.Success(created = created, updated = updated, deleted = deleted)
-        } catch (e: Exception) {
-            CalendarSyncResult.Error("Calendar sync failed: ${e.localizedMessage ?: "Unknown error"}")
+                CalendarSyncResult.Success(created = created, updated = updated, deleted = deleted)
+            } catch (e: Exception) {
+                CalendarSyncResult.Error("Calendar sync failed: ${e.localizedMessage ?: "Unknown error"}")
+            }
         }
     }
 
     suspend fun disconnect(removeSyncedEvents: Boolean): Unit = withContext(Dispatchers.IO) {
-        if (removeSyncedEvents && gateway.hasPermissions()) {
-            db.calendarMappingDao().getAllMappings().forEach { mapping ->
-                gateway.deleteEvent(mapping.externalEventId)
+        syncMutex.withLock {
+            if (removeSyncedEvents && gateway.hasPermissions()) {
+                db.calendarMappingDao().getAllMappings().forEach { mapping ->
+                    gateway.deleteEvent(mapping.externalEventId)
+                }
             }
+            db.calendarMappingDao().deleteAll()
+            val current = preferencesManager.preferencesFlow.first()
+            preferencesManager.updateCalendarSettings(
+                enabled = false,
+                calendarId = null,
+                calendarDisplayName = null,
+                syncInsurance = current.calendarSyncInsurance,
+                syncPucc = current.calendarSyncPucc,
+                syncOtherDocs = current.calendarSyncOtherDocs,
+                syncScheduledMaint = current.calendarSyncScheduledMaint,
+                syncCompletedMaint = current.calendarSyncCompletedMaint,
+                estimateDistanceOnly = current.calendarEstimateDistanceOnly,
+                estimatedDistanceDays = current.calendarEstimatedDistanceDays
+            )
         }
-        db.calendarMappingDao().deleteAll()
-        val current = preferencesManager.preferencesFlow.first()
-        preferencesManager.updateCalendarSettings(
-            enabled = false,
-            calendarId = null,
-            calendarDisplayName = null,
-            syncInsurance = current.calendarSyncInsurance,
-            syncPucc = current.calendarSyncPucc,
-            syncOtherDocs = current.calendarSyncOtherDocs,
-            syncScheduledMaint = current.calendarSyncScheduledMaint,
-            syncCompletedMaint = current.calendarSyncCompletedMaint,
-            estimateDistanceOnly = current.calendarEstimateDistanceOnly,
-            estimatedDistanceDays = current.calendarEstimatedDistanceDays
-        )
     }
 
     private suspend fun buildDesiredEvents(prefs: AppPreferences, today: LocalDate): List<DesiredEvent> {

@@ -48,6 +48,11 @@ class CalendarSyncManagerTest {
 
         override fun eventExists(eventId: Long): Boolean = events.containsKey(eventId)
 
+        override fun findExistingEventId(calendarId: Long, title: String, epochDay: Long): Long? =
+            events.entries.firstOrNull { (_, value) ->
+                value.first == title && value.third == epochDay
+            }?.key
+
         override fun insertAllDayEvent(calendarId: Long, title: String, description: String, epochDay: Long): Long {
             val id = nextId++
             events[id] = Triple(title, description, epochDay)
@@ -159,5 +164,68 @@ class CalendarSyncManagerTest {
         assertTrue(gateway.events.containsKey(1L))
         assertFalse(gateway.events.containsKey(101L))
         assertEquals(0, db.calendarMappingDao().getAllMappings().size)
+    }
+
+    @Test
+    fun syncNow_reusesExistingCalendarEventWithoutCreatingDuplicates() = runTest {
+        val now = System.currentTimeMillis()
+        val vId = db.vehicleDao().insertVehicle(
+            VehicleEntity(nickname = "Daily Sedan", category = VehicleCategory.CAR, createdAt = now, updatedAt = now)
+        )
+        val insId = db.documentDao().insertDocumentType(
+            DocumentTypeEntity(name = "Insurance", isSystemDefault = true, createdAt = now)
+        )
+        val expiryDay = LocalDate.of(2026, 10, 20).toEpochDay()
+        db.documentDao().insertDocument(
+            VehicleDocumentEntity(
+                vehicleId = vId,
+                documentTypeId = insId,
+                expiryDateEpochDay = expiryDay,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+
+        prefs.updateCalendarSettings(
+            enabled = true,
+            calendarId = 10L,
+            calendarDisplayName = "Personal",
+            syncInsurance = true,
+            syncPucc = true,
+            syncOtherDocs = false,
+            syncScheduledMaint = false,
+            syncCompletedMaint = false,
+            estimateDistanceOnly = false,
+            estimatedDistanceDays = 30
+        )
+
+        // First sync creates 1 event
+        val first = manager.syncNow(today = LocalDate.of(2026, 6, 1)) as CalendarSyncResult.Success
+        assertEquals(1, first.created)
+        assertEquals(2, gateway.events.size) // id=1 (unrelated) + id=100 (Insurance)
+
+        // Disconnect WITHOUT removing calendar events, then reconnect and sync again
+        manager.disconnect(removeSyncedEvents = false)
+        assertEquals(0, db.calendarMappingDao().getAllMappings().size)
+        assertTrue(gateway.events.containsKey(100L))
+
+        prefs.updateCalendarSettings(
+            enabled = true,
+            calendarId = 10L,
+            calendarDisplayName = "Personal",
+            syncInsurance = true,
+            syncPucc = true,
+            syncOtherDocs = false,
+            syncScheduledMaint = false,
+            syncCompletedMaint = false,
+            estimateDistanceOnly = false,
+            estimatedDistanceDays = 30
+        )
+
+        val resync = manager.syncNow(today = LocalDate.of(2026, 6, 1)) as CalendarSyncResult.Success
+        assertEquals(0, resync.created)
+        assertEquals(1, resync.updated)
+        assertEquals(2, gateway.events.size) // Still only id=1 and id=100 — no duplicate!
+        assertEquals(1, db.calendarMappingDao().getAllMappings().size)
     }
 }

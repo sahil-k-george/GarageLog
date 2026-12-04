@@ -1,0 +1,23 @@
+# Gradle & Build
+.gradle/
+.gradle-home/
+.tools/
+build/
+app/build/
+
+# Local environment & signing
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db

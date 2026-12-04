@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="120dp"
+    android:viewportWidth="240"
+    android:viewportHeight="120">
+    <!-- Ground shadow -->
+    <path
+        android:fillColor="#1A000000"
+        android:pathData="M42,96 C42,93 74,91 120,91 C166,91 198,93 198,96 C198,99 166,101 120,101 C74,101 42,99 42,96 Z" />
+    <!-- Rear wheel -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M72,62 A18,18 0 1,0 72,98 A18,18 0 1,0 72,62 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M72,71 A9,9 0 1,0 72,89 A9,9 0 1,0 72,71 Z" />
+    <!-- Front wheel -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M172,62 A18,18 0 1,0 172,98 A18,18 0 1,0 172,62 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M172,71 A9,9 0 1,0 172,89 A9,9 0 1,0 172,71 Z" />
+    <!-- Frame / Fork -->
+    <path
+        android:fillColor="#4A5568"
+        android:pathData="M72,78 L112,78 L142,48 L150,48 L172,80 L166,83 L146,55 L118,83 L72,83 Z" />
+    <!-- Tank & Seat -->
+    <path
+        android:fillColor="#1E4D7B"
+        android:pathData="M56,48 L88,48 C96,48 102,42 112,38 C124,33 138,34 146,42 L152,50 L114,56 L92,56 L58,54 Z" />
+    <!-- Handlebar & Headlight -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M140,34 L154,30 L156,35 L144,40 Z" />
+    <path
+        android:fillColor="#F5B041"
+        android:pathData="M154,40 L164,42 L162,49 L152,47 Z" />
+</vector>

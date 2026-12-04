@@ -1,0 +1,36 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="120dp"
+    android:viewportWidth="240"
+    android:viewportHeight="120">
+    <!-- Ground shadow -->
+    <path
+        android:fillColor="#1A000000"
+        android:pathData="M28,96 C28,93 65,91 120,91 C175,91 212,93 212,96 C212,99 175,101 120,101 C65,101 28,99 28,96 Z" />
+    <!-- EV Aerodynamic Fastback Body -->
+    <path
+        android:fillColor="#1B7A4B"
+        android:pathData="M34,74 L40,54 C44,46 54,40 68,36 L98,25 C106,22 116,22 128,23 L156,26 C168,28 178,34 188,44 L208,52 C214,55 216,60 215,68 L213,77 C212,81 208,84 203,84 L194,84 C194,73 185,64 174,64 C163,64 154,73 154,84 L86,84 C86,73 77,64 66,64 C55,64 46,73 46,84 L40,84 C35,84 32,80 34,74 Z" />
+    <!-- Panoramic glass roof -->
+    <path
+        android:fillColor="#DCF5E7"
+        android:pathData="M78,45 L102,29 C108,26 116,26 126,27 L152,30 C162,31 169,36 177,45 Z" />
+    <!-- Lightning bolt accent -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M122,52 L114,64 L120,64 L117,74 L127,61 L121,61 Z" />
+    <!-- Rear wheel -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M66,67 A16,16 0 1,0 66,99 A16,16 0 1,0 66,67 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M66,75 A8,8 0 1,0 66,91 A8,8 0 1,0 66,75 Z" />
+    <!-- Front wheel -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M174,67 A16,16 0 1,0 174,99 A16,16 0 1,0 174,67 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M174,75 A8,8 0 1,0 174,91 A8,8 0 1,0 174,75 Z" />
+</vector>

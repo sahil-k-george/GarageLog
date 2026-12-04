@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="120dp"
+    android:viewportWidth="240"
+    android:viewportHeight="120">
+    <!-- Ground shadow -->
+    <path
+        android:fillColor="#1A000000"
+        android:pathData="M28,96 C28,93 65,91 120,91 C175,91 212,93 212,96 C212,99 175,101 120,101 C65,101 28,99 28,96 Z" />
+    <!-- Car body -->
+    <path
+        android:fillColor="#1E4D7B"
+        android:pathData="M34,76 L38,60 C40,54 46,51 54,50 L74,47 L95,30 C100,26 108,24 118,24 L152,24 C162,24 170,28 178,36 L193,48 L206,52 C212,54 215,59 215,66 L215,76 C215,81 211,84 206,84 L194,84 C194,73 185,64 174,64 C163,64 154,73 154,84 L86,84 C86,73 77,64 66,64 C55,64 46,73 46,84 L39,84 C35,84 34,81 34,76 Z" />
+    <!-- Cabin windows -->
+    <path
+        android:fillColor="#D6E6F5"
+        android:pathData="M82,47 L99,33 C103,30 108,29 115,29 L126,29 L126,47 Z" />
+    <path
+        android:fillColor="#D6E6F5"
+        android:pathData="M131,29 L150,29 C158,29 164,32 170,38 L180,47 L131,47 Z" />
+    <!-- Headlight accent -->
+    <path
+        android:fillColor="#F5B041"
+        android:pathData="M204,56 L213,58 L213,64 L204,63 Z" />
+    <!-- Rear wheel -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M66,67 A16,16 0 1,0 66,99 A16,16 0 1,0 66,67 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M66,75 A8,8 0 1,0 66,91 A8,8 0 1,0 66,75 Z" />
+    <!-- Front wheel -->
+    <path
+        android:fillColor="#1F2937"
+        android:pathData="M174,67 A16,16 0 1,0 174,99 A16,16 0 1,0 174,67 Z" />
+    <path
+        android:fillColor="#9CA3AF"
+        android:pathData="M174,75 A8,8 0 1,0 174,91 A8,8 0 1,0 174,75 Z" />
+</vector>

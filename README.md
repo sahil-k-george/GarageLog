@@ -1,8 +1,7 @@
 # GarageLog
 
-> **Important Disclaimer & Intended Use**
->
-> **Use this application and repository strictly at your own discretion.**
+> [!WARNING]
+> **Disclaimer & Intended Use — Use strictly at your own discretion.**
 >
 > GarageLog was designed primarily as a personal utility to help keep an eye on vehicle document due dates and maintenance schedules. It is **not** an official, certified, or law-enforcement application, and it is **not** a replacement for any legal apps or official document proofs (such as government-issued digital wallets, registration certificates, insurance portals, or emission certificates).
 >
@@ -13,6 +12,14 @@
 ## Overview
 
 **GarageLog** (`v2.0.0`) is an offline-first Android application built with Kotlin and Jetpack Compose for tracking personal or family vehicles, document expiration dates, maintenance schedules, service history, and odometer readings.
+
+## Screenshots
+
+> *Note: The images below are UI mockups using fictional sample data.*
+
+![GarageLog Dashboard and Vehicles](docs/screenshots/garagelog-dashboard-vehicles.jpg)
+
+![GarageLog Documents and Vehicle Details](docs/screenshots/garagelog-documents-details.jpg)
 
 ## Key Features
 

@@ -11,7 +11,7 @@
 
 ## Overview
 
-**GarageLog** (`v2.0.0`) is an offline-first Android application built with Kotlin and Jetpack Compose for tracking personal or family vehicles, document expiration dates, maintenance schedules, service history, and odometer readings.
+**GarageLog** (`v2.1.0`) is an offline-first Android application built with Kotlin and Jetpack Compose for tracking personal or family vehicles, document expiration dates, maintenance schedules, service history, and odometer readings.
 
 ## Screenshots
 

@@ -1,11 +1,14 @@
 package com.sahil.vehicletracker.ui.screens.dashboard
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,12 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,6 +42,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +77,17 @@ fun DashboardScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    if (!state.isLoading && state.vehicles.isEmpty()) {
+    if (state.isLoading) {
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    if (state.vehicles.isEmpty()) {
         EmptyStateView(
             icon = Icons.Rounded.DirectionsCar,
             title = "Welcome to GarageLog",
@@ -82,12 +99,14 @@ fun DashboardScreen(
         return
     }
 
+    val semantic = LocalSemanticColors.current
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .animateContentSize()
-            .padding(vertical = 16.dp),
+            .padding(top = 8.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // Fleet Summary Strip
@@ -100,26 +119,37 @@ fun DashboardScreen(
             SummaryMetricCard(
                 label = "Vehicles",
                 value = "${state.vehicles.size}",
+                icon = Icons.Rounded.DirectionsCar,
+                accentColor = MaterialTheme.colorScheme.primary,
+                iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 valueColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f)
             )
             SummaryMetricCard(
                 label = "Overdue",
                 value = "${state.overdueCount}",
-                valueColor = if (state.overdueCount > 0) {
-                    LocalSemanticColors.current.overdue
+                icon = if (state.overdueCount > 0) Icons.Rounded.Warning else Icons.Rounded.CheckCircle,
+                accentColor = if (state.overdueCount > 0) semantic.overdue else semantic.active,
+                iconContainerColor = if (state.overdueCount > 0) semantic.overdueContainer else semantic.activeContainer,
+                valueColor = if (state.overdueCount > 0) semantic.overdue else semantic.active,
+                borderColor = if (state.overdueCount > 0) {
+                    semantic.overdue.copy(alpha = 0.45f)
                 } else {
-                    LocalSemanticColors.current.active
+                    MaterialTheme.colorScheme.outline
                 },
                 modifier = Modifier.weight(1f)
             )
             SummaryMetricCard(
                 label = "Upcoming",
                 value = "${state.upcomingCount}",
-                valueColor = if (state.upcomingCount > 0) {
-                    LocalSemanticColors.current.warning
+                icon = Icons.Rounded.Event,
+                accentColor = if (state.upcomingCount > 0) semantic.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                iconContainerColor = if (state.upcomingCount > 0) semantic.warningContainer else MaterialTheme.colorScheme.surfaceVariant,
+                valueColor = if (state.upcomingCount > 0) semantic.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+                borderColor = if (state.upcomingCount > 0) {
+                    semantic.warning.copy(alpha = 0.4f)
                 } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
+                    MaterialTheme.colorScheme.outline
                 },
                 modifier = Modifier.weight(1f)
             )
@@ -136,9 +166,14 @@ fun DashboardScreen(
                 )
 
                 val pagerState = rememberPagerState(pageCount = { state.vehicleSummaries.size })
+                val hasMultiple = state.vehicleSummaries.size > 1
                 HorizontalPager(
                     state = pagerState,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    contentPadding = if (hasMultiple) {
+                        PaddingValues(start = 16.dp, end = 40.dp)
+                    } else {
+                        PaddingValues(horizontal = 16.dp)
+                    },
                     pageSpacing = 12.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) { page ->
@@ -150,7 +185,7 @@ fun DashboardScreen(
                     )
                 }
 
-                if (state.vehicleSummaries.size > 1) {
+                if (hasMultiple) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
@@ -158,10 +193,14 @@ fun DashboardScreen(
                     ) {
                         repeat(state.vehicleSummaries.size) { index ->
                             val selected = pagerState.currentPage == index
+                            val dotWidth by animateDpAsState(
+                                targetValue = if (selected) 20.dp else 6.dp,
+                                label = "pagerDotWidth"
+                            )
                             Box(
                                 modifier = Modifier
                                     .padding(horizontal = 3.dp)
-                                    .size(width = if (selected) 18.dp else 6.dp, height = 6.dp)
+                                    .size(width = dotWidth, height = 6.dp)
                                     .clip(CircleShape)
                                     .background(
                                         if (selected) {
@@ -300,28 +339,56 @@ fun DashboardScreen(
 private fun SummaryMetricCard(
     label: String,
     value: String,
-    valueColor: androidx.compose.ui.graphics.Color,
-    modifier: Modifier = Modifier
+    icon: ImageVector,
+    accentColor: Color,
+    iconContainerColor: Color,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+    borderColor: Color = MaterialTheme.colorScheme.outline
 ) {
     GarageCard(
         modifier = modifier,
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        borderColor = borderColor
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            color = valueColor
-        )
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Surface(
+                color = iconContainerColor,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.size(30.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = valueColor,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DashboardVehicleShowcaseCard(
     summary: DashboardVehicleSummary,
@@ -343,18 +410,27 @@ private fun DashboardVehicleShowcaseCard(
                 contentDescription = vehicle.nickname,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(136.dp)
+                    .height(148.dp)
             )
-            val (badgeBg, badgeFg) = when (overallStatus) {
-                OverallVehicleStatus.ALL_CAUGHT_UP ->
-                    LocalSemanticColors.current.activeContainer to LocalSemanticColors.current.active
-                OverallVehicleStatus.ATTENTION_NEEDED ->
-                    LocalSemanticColors.current.warningContainer to LocalSemanticColors.current.warning
-                OverallVehicleStatus.ACTION_REQUIRED ->
-                    LocalSemanticColors.current.overdueContainer to LocalSemanticColors.current.overdue
+            val (badgeBg, badgeFg, badgeIcon) = when (overallStatus) {
+                OverallVehicleStatus.ALL_CAUGHT_UP -> Triple(
+                    LocalSemanticColors.current.activeContainer,
+                    LocalSemanticColors.current.active,
+                    Icons.Rounded.CheckCircle
+                )
+                OverallVehicleStatus.ATTENTION_NEEDED -> Triple(
+                    LocalSemanticColors.current.warningContainer,
+                    LocalSemanticColors.current.warning,
+                    Icons.Rounded.Schedule
+                )
+                OverallVehicleStatus.ACTION_REQUIRED -> Triple(
+                    LocalSemanticColors.current.overdueContainer,
+                    LocalSemanticColors.current.overdue,
+                    Icons.Rounded.Warning
+                )
             }
             Surface(
-                color = badgeBg,
+                color = badgeBg.copy(alpha = 0.94f),
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -364,19 +440,18 @@ private fun DashboardVehicleShowcaseCard(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (overallStatus == OverallVehicleStatus.ACTION_REQUIRED) {
-                        Icon(
-                            imageVector = Icons.Rounded.Warning,
-                            contentDescription = "Action required",
-                            tint = badgeFg,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                    }
+                    Icon(
+                        imageVector = badgeIcon,
+                        contentDescription = null,
+                        tint = badgeFg,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         text = overallStatus.label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = badgeFg
+                        color = badgeFg,
+                        maxLines = 1
                     )
                 }
             }
@@ -387,12 +462,12 @@ private fun DashboardVehicleShowcaseCard(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = vehicle.nickname,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -408,28 +483,40 @@ private fun DashboardVehicleShowcaseCard(
                 )
             }
 
-            vehicle.registrationNumber?.takeIf { it.isNotBlank() }?.let { reg ->
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(6.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                ) {
-                    Text(
-                        text = reg,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+            Spacer(Modifier.width(8.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                vehicle.registrationNumber?.takeIf { it.isNotBlank() }?.let { reg ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = RoundedCornerShape(6.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        Text(
+                            text = reg,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
                 }
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = "Open vehicle details",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
 
         Spacer(Modifier.height(10.dp))
 
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val docTone = when (summary.documentStatus) {
                 VehicleAspectStatus.UP_TO_DATE -> StatusTone.ACTIVE
@@ -441,7 +528,11 @@ private fun DashboardVehicleShowcaseCard(
                 VehicleAspectStatus.ATTENTION_NEEDED -> "${summary.expiringDocCount} Doc Soon"
                 VehicleAspectStatus.OVERDUE -> "${summary.expiredDocCount} Doc Expired"
             }
-            StatusBadge(text = docLabel, tone = docTone)
+            StatusBadge(
+                text = docLabel,
+                tone = docTone,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
 
             val maintTone = when (summary.maintenanceStatus) {
                 VehicleAspectStatus.UP_TO_DATE -> StatusTone.ACTIVE
@@ -453,12 +544,19 @@ private fun DashboardVehicleShowcaseCard(
                 VehicleAspectStatus.ATTENTION_NEEDED -> "${summary.dueSoonMaintCount} Due Soon"
                 VehicleAspectStatus.OVERDUE -> "${summary.overdueMaintCount} Overdue"
             }
-            StatusBadge(text = maintLabel, tone = maintTone)
-
-            Spacer(Modifier.weight(1f))
+            StatusBadge(
+                text = maintLabel,
+                tone = maintTone,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
 
             vehicle.currentOdometer?.let { odo ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .padding(start = 2.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.Speed,
                         contentDescription = null,
@@ -469,7 +567,8 @@ private fun DashboardVehicleShowcaseCard(
                     Text(
                         text = "${NumberFormat.getIntegerInstance().format(odo)} ${distanceUnit.label}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                 }
             }

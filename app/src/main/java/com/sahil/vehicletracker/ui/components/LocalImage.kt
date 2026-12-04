@@ -4,6 +4,7 @@ import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
@@ -84,27 +86,28 @@ fun VehicleAvatar(
     shape: Shape = MaterialTheme.shapes.medium
 ) {
     val loadedBitmap = rememberDecodedVehicleBitmap(photoPath = photoPath, maxDimension = 512)
-    if (loadedBitmap != null) {
-        Image(
-            bitmap = loadedBitmap,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.clip(shape)
-        )
-    } else {
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
-        ) {
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        if (loadedBitmap != null) {
+            Image(
+                bitmap = loadedBitmap,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
             Image(
                 painter = painterResource(id = category.illustrationRes()),
                 contentDescription = contentDescription,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(4.dp)
+                    .padding(8.dp)
             )
         }
     }
@@ -116,16 +119,35 @@ fun VehicleHeroImage(
     category: VehicleCategory,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = MaterialTheme.shapes.large
+    shape: Shape = MaterialTheme.shapes.medium
 ) {
     val loadedBitmap = rememberDecodedVehicleBitmap(photoPath = photoPath, maxDimension = 1024)
     if (loadedBitmap != null) {
-        Image(
-            bitmap = loadedBitmap,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.clip(shape)
-        )
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Image(
+                bitmap = loadedBitmap,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.35f)
+                            )
+                        )
+                    )
+            )
+        }
     } else {
         Box(
             modifier = modifier
@@ -134,7 +156,7 @@ fun VehicleHeroImage(
                     Brush.verticalGradient(
                         colors = listOf(
                             MaterialTheme.colorScheme.surfaceVariant,
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
                         )
                     )
                 ),
@@ -146,7 +168,7 @@ fun VehicleHeroImage(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .padding(horizontal = 24.dp, vertical = 14.dp)
             )
         }
     }

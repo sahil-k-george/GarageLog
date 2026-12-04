@@ -1,6 +1,7 @@
 package com.sahil.vehicletracker.ui.screens.documents
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,18 +10,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +43,7 @@ import com.sahil.vehicletracker.ui.components.EmptyStateView
 import com.sahil.vehicletracker.ui.components.GarageCard
 import com.sahil.vehicletracker.ui.components.StatusBadge
 import com.sahil.vehicletracker.ui.components.StatusTone
+import com.sahil.vehicletracker.ui.theme.LocalSemanticColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -165,13 +174,38 @@ fun DocumentListCard(
     val expiryText = LocalDate.ofEpochDay(item.document.expiryDateEpochDay)
         .format(DateTimeFormatter.ofPattern("dd MMM yyyy"))
     val remainingText = DocumentStatusCalculator.formatRemainingText(item.statusInfo)
+    val semantic = LocalSemanticColors.current
+    val tone = item.statusInfo.status.toTone()
+    val (iconBg, iconFg, leadingIcon) = when (item.statusInfo.status) {
+        DocumentStatus.ACTIVE -> Triple(semantic.activeContainer, semantic.active, Icons.Rounded.VerifiedUser)
+        DocumentStatus.EXPIRING_SOON -> Triple(semantic.warningContainer, semantic.warning, Icons.Rounded.Schedule)
+        DocumentStatus.EXPIRED -> Triple(semantic.overdueContainer, semantic.overdue, Icons.Rounded.GppMaybe)
+    }
 
-    GarageCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+    GarageCard(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Surface(
+                color = iconBg,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = null,
+                        tint = iconFg,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = item.document.customTitle ?: item.typeName,
@@ -184,9 +218,11 @@ fun DocumentListCard(
                     text = buildString {
                         append(item.vehicleName)
                         if (item.document.customTitle != null) {
-                            append("  •  ")
+                            append(" • ")
                             append(item.typeName)
                         }
+                        append(" • ")
+                        append(expiryText)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -195,25 +231,29 @@ fun DocumentListCard(
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
-            StatusBadge(
-                text = item.statusInfo.status.label,
-                tone = item.statusInfo.status.toTone()
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Expires: $expiryText",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = remainingText,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface
+            Column(horizontalAlignment = Alignment.End) {
+                StatusBadge(
+                    text = item.statusInfo.status.label,
+                    tone = tone
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = remainingText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (item.statusInfo.status == DocumentStatus.ACTIVE) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        iconFg
+                    },
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp)
             )
         }
     }
